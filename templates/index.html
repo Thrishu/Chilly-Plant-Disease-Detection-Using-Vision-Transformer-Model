@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chili Disease Classifier</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            margin: 2rem auto;
+            padding: 2rem;
+        }
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: rgba(102, 126, 234, 0.05);
+        }
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(118, 75, 162, 0.05);
+            transform: translateY(-2px);
+        }
+        .upload-area.dragover {
+            border-color: #28a745;
+            background: rgba(40, 167, 69, 0.1);
+        }
+        .result-card {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-top: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        .disease-badge {
+            font-size: 1.2rem;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            font-weight: bold;
+        }
+        .confidence-bar {
+            height: 30px;
+            border-radius: 15px;
+            background: linear-gradient(90deg, #28a745, #20c997);
+            transition: width 1s ease;
+        }
+        .navbar {
+            background: rgba(255, 255, 255, 0.95) !important;
+            backdrop-filter: blur(10px);
+        }
+        .loading {
+            display: none;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+        .probability-chart {
+            max-width: 100%;
+            height: auto;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .feature-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+        /* Chat UI styles */
+        #chatHistory {
+            padding: 10px 0;
+        }
+        .chat-bubble {
+            display: inline-block;
+            padding: 10px 16px;
+            border-radius: 18px;
+            margin-bottom: 6px;
+            max-width: 80%;
+            word-break: break-word;
+            font-size: 1rem;
+        }
+        .chat-user {
+            background: #667eea;
+            color: #fff;
+            margin-left: 20%;
+            text-align: right;
+            float: right;
+            clear: both;
+        }
+        .chat-gemini {
+            background: #f1f1f1;
+            color: #333;
+            margin-right: 20%;
+            text-align: left;
+            float: left;
+            clear: both;
+        }
+        .chat-label {
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 2px;
+            display: block;
+        }
+        #chatHistory:after {
+            content: "";
+            display: table;
+            clear: both;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">
+                <i class="fas fa-leaf text-success me-2"></i>
+                Chili Disease Classifier
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/"><i class="fas fa-home me-1"></i>Home</a>
+                <a class="nav-link" href="/validation"><i class="fas fa-chart-bar me-1"></i>Validation</a>
+                <a class="nav-link" href="/about"><i class="fas fa-info-circle me-1"></i>About</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="main-container">
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h1 class="display-4 fw-bold text-primary mb-3">
+                    <i class="fas fa-microscope me-3"></i>
+                    Chili Disease Classification
+                </h1>
+                <p class="lead text-muted">
+                    Upload an image of a chili plant leaf to detect diseases using our advanced Vision Transformer model
+                </p>
+            </div>
+
+            <!-- Features -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="feature-card text-center">
+                        <i class="fas fa-brain fa-3x text-primary mb-3"></i>
+                        <h5>AI-Powered</h5>
+                        <p class="text-muted">Advanced Vision Transformer model for accurate disease detection</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-card text-center">
+                        <i class="fas fa-bolt fa-3x text-warning mb-3"></i>
+                        <h5>Fast Analysis</h5>
+                        <p class="text-muted">Get instant results with confidence scores and detailed probabilities</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-card text-center">
+                        <i class="fas fa-shield-alt fa-3x text-success mb-3"></i>
+                        <h5>6 Disease Types</h5>
+                        <p class="text-muted">Detect bacterial spot, leaf spot, curl virus, and more</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="upload-area" id="uploadArea">
+                <i class="fas fa-cloud-upload-alt fa-4x text-primary mb-3"></i>
+                <h4 class="mb-3">Upload Chili Plant Image</h4>
+                <p class="text-muted mb-3">Drag and drop an image here or click to browse</p>
+                <p class="text-info small mb-3"><i class="fas fa-info-circle me-1"></i>For best results, upload clear, well-lit images of chili plant leaves. Predictions require 60%+ confidence.</p>
+                <input type="file" id="imageInput" accept="image/*" class="d-none">
+                <button class="btn btn-primary btn-lg" onclick="document.getElementById('imageInput').click()">
+                    <i class="fas fa-upload me-2"></i>Choose Image
+                </button>
+            </div>
+
+            <!-- Loading -->
+            <div class="loading text-center mt-4" id="loading">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-3 text-muted">Analyzing image...</p>
+            </div>
+
+            <!-- Results -->
+            <div class="result-card" id="resultCard" style="display: none;">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h4 class="mb-3"><i class="fas fa-clipboard-check me-2"></i>Classification Result</h4>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Detected Disease:</label>
+                            <div id="diseaseResult" class="disease-badge"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Confidence:</label>
+                            <div class="d-flex align-items-center">
+                                <div class="progress flex-grow-1 me-3" style="height: 30px;">
+                                    <div class="confidence-bar progress-bar" id="confidenceBar" role="progressbar"></div>
+                                </div>
+                                <span id="confidenceText" class="fw-bold"></span>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Recommendation:</label>
+                            <div id="recommendation" class="alert alert-info"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">AI Disease Advice:</label>
+                            <div id="diseaseAdvice" class="alert alert-primary"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h4 class="mb-3"><i class="fas fa-chart-bar me-2"></i>Probability Distribution</h4>
+                        <img id="probabilityChart" class="probability-chart" alt="Probability Chart">
+                    </div>
+                </div>
+            </div>
+            <!-- Chat with Gemini: Always visible -->
+            <div class="card mt-4">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-comments me-2"></i>Chat with Gemini about Plant Diseases</h5>
+                    <div id="chatHistory" class="mb-2" style="max-height: 200px; overflow-y: auto;"></div>
+                    <div class="input-group">
+                        <input type="text" id="chatInput" class="form-control" placeholder="Ask about the detected disease or plant care...">
+                        <button class="btn btn-outline-primary" id="chatSendBtn" type="button">Send</button>
+                    </div>
+                    <div id="chatPromptMsg" class="form-text text-muted mt-1">Please upload an image to detect a disease before chatting.</div>
+                </div>
+            </div>
+            <!-- Where to Buy Section -->
+            <div class="card mt-4">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-shopping-cart me-2"></i>Where to Buy Plant Care Products</h5>
+                    <p class="mb-2">You can search for fungicides and plant care products at these reputable retailers:</p>
+                    <ul class="mb-0">
+                        <li><a href="https://www.amazon.com/s?k=fungicide+for+plants" target="_blank" rel="noopener">Amazon</a></li>
+                        <li><a href="https://www.homedepot.com/s/fungicide" target="_blank" rel="noopener">Home Depot</a></li>
+                        <li><a href="https://www.lowes.com/search?searchTerm=fungicide" target="_blank" rel="noopener">Lowe's</a></li>
+                        <li><a href="https://www.gardeners.com/search?q=fungicide" target="_blank" rel="noopener">Gardener's Supply</a></li>
+                    </ul>
+                    <div class="form-text mt-2">Always check that the product is suitable for chili peppers and follow label instructions exactly.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const imageInput = document.getElementById('imageInput');
+        const loading = document.getElementById('loading');
+        const resultCard = document.getElementById('resultCard');
+
+        // Drag and drop functionality
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleImageUpload(files[0]);
+            }
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleImageUpload(e.target.files[0]);
+            }
+        });
+
+        function handleImageUpload(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please upload an image file.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Show loading
+            loading.style.display = 'block';
+            resultCard.style.display = 'none';
+
+            fetch('/predict', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                loading.style.display = 'none';
+                if (data.error) {
+                    resultCard.style.display = 'none'; // Hide previous result
+                    alert('Error: ' + data.error);
+                    return;
+                }
+                displayResults(data);
+            })
+            .catch(error => {
+                loading.style.display = 'none';
+                alert('Error: ' + error.message);
+            });
+        }
+
+        function displayResults(data) {
+            // Display disease result
+            const diseaseResult = document.getElementById('diseaseResult');
+            diseaseResult.textContent = data.predicted_class;
+            
+            // Set badge color based on disease type
+            if (data.predicted_class === 'Healthy-Leaf') {
+                diseaseResult.className = 'disease-badge bg-success text-white';
+            } else {
+                diseaseResult.className = 'disease-badge bg-danger text-white';
+            }
+
+            // Display confidence
+            const confidence = (data.confidence * 100).toFixed(1);
+            document.getElementById('confidenceText').textContent = confidence + '%';
+            document.getElementById('confidenceBar').style.width = confidence + '%';
+
+            // Display recommendation
+            const recommendation = document.getElementById('recommendation');
+            if (data.predicted_class === 'Healthy-Leaf') {
+                recommendation.innerHTML = '<i class="fas fa-check-circle me-2"></i>Your chili plant appears to be healthy! Continue with regular care.';
+                recommendation.className = 'alert alert-success';
+            } else {
+                recommendation.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>Disease detected. Consider consulting with a plant specialist for treatment options.';
+                recommendation.className = 'alert alert-warning';
+            }
+
+            // Display probability chart
+            document.getElementById('probabilityChart').src = 'data:image/png;base64,' + data.probability_plot;
+
+            // Display DeepSeek LLM advice
+            const diseaseAdvice = document.getElementById('diseaseAdvice');
+            if (data.advice) {
+                diseaseAdvice.innerHTML = data.advice;
+                diseaseAdvice.style.display = 'block';
+            } else {
+                diseaseAdvice.textContent = 'No AI advice available.';
+                diseaseAdvice.style.display = 'block';
+            }
+
+            // Store detected disease for chat context
+            window.currentDisease = data.predicted_class;
+            // Clear chat history
+            document.getElementById('chatHistory').innerHTML = '';
+            document.getElementById('chatInput').value = '';
+            document.getElementById('chatPromptMsg').style.display = 'none';
+
+            // Show results
+            resultCard.style.display = 'block';
+            resultCard.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Chat with Gemini feature
+        document.getElementById('chatSendBtn').onclick = function() {
+            sendChatMessage();
+        };
+        document.getElementById('chatInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') sendChatMessage();
+        });
+
+        function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message || !window.currentDisease) {
+                if (!window.currentDisease) {
+                    document.getElementById('chatPromptMsg').style.display = 'block';
+                }
+                return;
+            }
+            // Add user message to chat history
+            const chatHistory = document.getElementById('chatHistory');
+            chatHistory.innerHTML += `
+                <div class="chat-bubble chat-user mb-1">
+                    <span class="chat-label">You</span>
+                    ${escapeHtml(message)}
+                </div>
+            `;
+            input.value = '';
+            // Send to backend
+            fetch('/chat_gemini', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    disease: window.currentDisease,
+                    message: message
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.reply) {
+                    chatHistory.innerHTML += `
+                        <div class="chat-bubble chat-gemini mb-2">
+                            <span class="chat-label">Gemini</span>
+                            <span class="chat-gemini-msg">${data.reply}</span>
+                        </div>
+                    `;
+                    chatHistory.scrollTop = chatHistory.scrollHeight;
+                } else {
+                    chatHistory.innerHTML += `<div class='mb-2 text-danger'>No response from Gemini.</div>`;
+                }
+            })
+            .catch(() => {
+                chatHistory.innerHTML += `<div class='mb-2 text-danger'>Error contacting Gemini.</div>`;
+            });
+        }
+
+        // Escape HTML for user messages
+        function escapeHtml(text) {
+            return text.replace(/[&<>"]/g, function(c) {
+                return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+            });
+        }
+
+        // Render Gemini replies as HTML (for structure)
+        const chatHistoryObserver = new MutationObserver(() => {
+            document.querySelectorAll('.chat-gemini-msg').forEach(el => {
+                // Only set innerHTML if not already set (avoid double rendering)
+                if (el.dataset.rendered !== '1') {
+                    el.innerHTML = el.textContent;
+                    el.dataset.rendered = '1';
+                }
+            });
+        });
+        chatHistoryObserver.observe(document.getElementById('chatHistory'), { childList: true, subtree: true });
+    </script>
+</body>
+</html> 
